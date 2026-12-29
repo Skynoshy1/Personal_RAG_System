@@ -1,5 +1,7 @@
 """FastAPI MVP cho docscope-pwa."""
 
+import os
+
 from fastapi import Depends, FastAPI, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
@@ -12,8 +14,13 @@ from .retrieval import search_strict
 
 app = FastAPI(title="docscope-pwa API", version="0.2.0")
 
+_extra_origins = [
+    o.strip() for o in os.getenv("ALLOWED_ORIGINS", "").split(",") if o.strip()
+]
+
 app.add_middleware(
     CORSMiddleware,
+    allow_origins=_extra_origins,
     allow_origin_regex=r"^(http://(localhost|127\.0\.0\.1):\d+|https://.*\.trycloudflare\.com)$",
     allow_credentials=True,
     allow_methods=["*"],

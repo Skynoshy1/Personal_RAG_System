@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0F2744" />
+    <title>Chính sách quyền riêng tư — DocScope</title>
+    <style>
+      body {
+        margin: 0;
+        background: #f8fafc;
+        color: #0f172a;
+        font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        line-height: 1.65;
+      }
+      main {
+        max-width: 680px;
+        margin: 40px auto;
+        padding: 32px 24px;
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 20px;
+      }
+      h1 {
+        margin: 0 0 8px;
+        color: #0f2744;
+        font-size: 24px;
+      }
+      h2 {
+        margin: 24px 0 8px;
+        color: #1e3a5f;
+        font-size: 16px;
+      }
+      p,
+      li {
+        font-size: 15px;
+        color: #334155;
+      }
+      .back {
+        display: inline-block;
+        margin-top: 24px;
+        color: #0f2744;
+        font-weight: 600;
+        text-decoration: none;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Chính sách quyền riêng tư — DocScope</h1>
+      <p>DocScope là công cụ tra cứu hồ sơ cá nhân dành riêng cho gia đình.</p>
+
+      <h2>1. Dữ liệu truy cập từ Google Drive</h2>
+      <p>
+        Ứng dụng chỉ sử dụng quyền <strong>drive.readonly</strong> (chỉ đọc) để đồng bộ và lập chỉ mục
+        các thư mục hồ sơ được chỉ định. DocScope không chỉnh sửa, xóa hoặc di chuyển bất kỳ file nào
+        trên Google Drive của bạn.
+      </p>
+
+      <h2>2. Lưu trữ &amp; sử dụng</h2>
+      <p>
+        Nội dung trích xuất và vector tìm kiếm chỉ được lưu trong cơ sở dữ liệu riêng (Supabase) có
+        bật Row Level Security, chỉ phục vụ tra cứu bởi danh sách email được cấp quyền.
+      </p>
+
+      <h2>3. Chia sẻ bên thứ ba</h2>
+      <p>
+        DocScope không bán, không quảng cáo và không chia sẻ dữ liệu của bạn cho bên thứ ba nào.
+      </p>
+
+      <a class="back" href="/">← Quay lại DocScope</a>
+    </main>
+  </body>
+</html>
