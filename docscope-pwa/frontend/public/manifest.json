@@ -1,0 +1,17 @@
+{
+  "name": "DocScope",
+  "short_name": "DocScope",
+  "description": "Tra cứu hồ sơ công trình theo đúng phạm vi dự án",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F8FAFC",
+  "theme_color": "#0F2744",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

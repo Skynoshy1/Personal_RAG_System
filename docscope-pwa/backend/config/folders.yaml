@@ -1,0 +1,64 @@
+projects:
+  kha_van_can:
+    name: "Kha Van Can"
+    drive_name: "1274 KHA VAN CAN"
+    folder_id: "15xIDd3Ey0s0tJoynDiyRshCOYSrgFsQU"
+    is_shared_standards: false
+
+  ks_tam_vu:
+    name: "KS Tâm Vũ"
+    drive_name: "801.75 XVNT KS TAM VU"
+    folder_id: "1ioJTR8SH15QiqhknBUwv8N7GjZ-OYBj5"
+    is_shared_standards: false
+
+  gamuda_skybridge:
+    name: "Gamuda Skybridge"
+    drive_name: "10G.Gamuda SkyBridge"
+    folder_id: "1p73dzDqWqEnh5pxn4bJbqlNATLwO8vPH"
+    is_shared_standards: false
+
+  gamuda_hight_rise:
+    name: "Gamuda Hight Rise"
+    drive_name: "10F.Gamuda Hight Rise Plot T Springville"
+    folder_id: "1RSysHG9Oh7Uu4IGW-dwjnxVLidkjWkt1"
+    is_shared_standards: false
+
+  btecons_admin:
+    name: "Quản trị & Nhân sự Btecons"
+    drive_name: "01. ADMIN"
+    folder_id: "19Ra--Ml6BCEbPnanxb86n_wJPkhHnWLk"
+    is_shared_standards: false
+
+  bqt_mizuki:
+    name: "BQT Chung cư Mizuki"
+    drive_name: "01_BQT_FLORA_MIZUKI_MP1_MP2"
+    folder_id: "1JAwPRBksfJ1OiKvPO8vJDRJK0icEzZVD"
+    is_shared_standards: false
+    # Chưa gộp: "00 Mizuki MP1.2 ( BQT)" | id: "1-rEm22btoW8vvbMVIEq3nu9RprYDgZyN"
+
+  tcvn_shared:
+    name: "Tiêu chuẩn & Pháp luật VN"
+    drive_name: "00_KHO_TCVN _QCVN_VA_PHAP_LY"
+    folder_id: "1RSLWcRvxL6Ujg54aW5JsAsKOFk520VPR"
+    is_shared_standards: true
+
+blacklist_prefixes:
+  - "03_TAI_LIEU_CA_NHAN"
+  - "Dịch vụ sao lưu của Android"
+  - "PIC"
+
+ignore_filename_patterns:
+  - "BIA.pdf"
+  - "TO BIA"
+  - "TO LOT.pdf"
+  - "Phan 0 - Bia.pdf"
+
+ignore_path_keywords:
+  - "DATA XREF"
+
+allowed_mime_types:
+  - "application/pdf"
+  - "application/vnd.google-apps.document"
+  - "application/vnd.google-apps.spreadsheet"
+  - "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+  - "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"

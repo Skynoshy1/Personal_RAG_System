@@ -1,0 +1,12 @@
+.env
+credentials.json
+token.json
+backend/credentials.json
+backend/token.json
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+node_modules/
+dist/
+.DS_Store
