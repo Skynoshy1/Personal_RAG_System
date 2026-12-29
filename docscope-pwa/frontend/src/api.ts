@@ -1,5 +1,14 @@
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || "http://127.0.0.1:8000").replace(/\/$/, "");
 
+export class AuthError extends Error {
+  status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.name = "AuthError";
+    this.status = status;
+  }
+}
+
 export interface Project {
   id: string; // project_id là text (vd: "kha_van_can"), không phải UUID
   code?: string;
@@ -51,14 +60,25 @@ export interface InboxFile {
   suggested_project_id?: string | null;
 }
 
-async function request<T>(path: string, email: string, options?: RequestInit): Promise<T> {
+export interface AuthCreds {
+  token?: string;
+  email?: string;
+}
+
+async function request<T>(path: string, auth: AuthCreds, options?: RequestInit): Promise<T> {
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+    ...(options?.headers as Record<string, string> | undefined),
+  };
+  if (auth.token) {
+    headers["Authorization"] = `Bearer ${auth.token}`;
+  } else if (auth.email) {
+    headers["X-User-Email"] = auth.email;
+  }
+
   const res = await fetch(`${API_BASE_URL}${path}`, {
     ...options,
-    headers: {
-      "Content-Type": "application/json",
-      "X-User-Email": email,
-      ...(options?.headers || {}),
-    },
+    headers,
   });
   if (!res.ok) {
     let detail = `Lỗi ${res.status}`;
@@ -68,17 +88,20 @@ async function request<T>(path: string, email: string, options?: RequestInit): P
     } catch {
       // ignore json parse error
     }
+    if (res.status === 401 || res.status === 403) {
+      throw new AuthError(res.status, detail);
+    }
     throw new Error(detail);
   }
   return res.json() as Promise<T>;
 }
 
-export function fetchProjects(email: string): Promise<{ projects: Project[] }> {
-  return request("/projects", email);
+export function fetchProjects(auth: AuthCreds): Promise<{ projects: Project[] }> {
+  return request("/projects", auth);
 }
 
 export function askQuestion(
-  email: string,
+  auth: AuthCreds,
   payload: {
     project_id: string;
     query: string;
@@ -86,49 +109,49 @@ export function askQuestion(
     include_standards: boolean;
   }
 ): Promise<AskResponse> {
-  return request("/ask", email, {
+  return request("/ask", auth, {
     method: "POST",
     body: JSON.stringify(payload),
   });
 }
 
-export function fetchInbox(email: string): Promise<{ unclassified_files: InboxFile[] }> {
-  return request("/inbox", email);
+export function fetchInbox(auth: AuthCreds): Promise<{ unclassified_files: InboxFile[] }> {
+  return request("/inbox", auth);
 }
 
-export function assignInboxFile(email: string, documentId: string, projectId: string): Promise<unknown> {
-  return request(`/inbox/${encodeURIComponent(documentId)}/assign`, email, {
+export function assignInboxFile(auth: AuthCreds, documentId: string, projectId: string): Promise<unknown> {
+  return request(`/inbox/${encodeURIComponent(documentId)}/assign`, auth, {
     method: "POST",
     body: JSON.stringify({ project_id: projectId }),
   });
 }
 
-export function fetchChatHistory(email: string, projectId: string): Promise<{ messages: ChatHistoryItem[] }> {
-  return request(`/chat/history?project_id=${encodeURIComponent(projectId)}`, email);
+export function fetchChatHistory(auth: AuthCreds, projectId: string): Promise<{ messages: ChatHistoryItem[] }> {
+  return request(`/chat/history?project_id=${encodeURIComponent(projectId)}`, auth);
 }
 
-export function clearChatHistory(email: string, projectId: string): Promise<unknown> {
-  return request(`/chat/history?project_id=${encodeURIComponent(projectId)}`, email, {
+export function clearChatHistory(auth: AuthCreds, projectId: string): Promise<unknown> {
+  return request(`/chat/history?project_id=${encodeURIComponent(projectId)}`, auth, {
     method: "DELETE",
   });
 }
 
-export function fetchNotes(email: string, projectId: string): Promise<{ notes: ProjectNote[] }> {
-  return request(`/notes?project_id=${encodeURIComponent(projectId)}`, email);
+export function fetchNotes(auth: AuthCreds, projectId: string): Promise<{ notes: ProjectNote[] }> {
+  return request(`/notes?project_id=${encodeURIComponent(projectId)}`, auth);
 }
 
 export function createNote(
-  email: string,
+  auth: AuthCreds,
   payload: { project_id: string | null; content: string }
 ): Promise<{ note: ProjectNote | null }> {
-  return request("/notes", email, {
+  return request("/notes", auth, {
     method: "POST",
     body: JSON.stringify(payload),
   });
 }
 
-export function deleteNote(email: string, noteId: string): Promise<unknown> {
-  return request(`/notes/${encodeURIComponent(noteId)}`, email, {
+export function deleteNote(auth: AuthCreds, noteId: string): Promise<unknown> {
+  return request(`/notes/${encodeURIComponent(noteId)}`, auth, {
     method: "DELETE",
   });
 }

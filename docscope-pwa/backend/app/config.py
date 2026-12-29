@@ -14,6 +14,8 @@ class Settings(BaseSettings):
     supabase_service_role_key: str = ""
     gemini_api_key: str = ""
     allowed_emails: str = ""
+    google_web_client_id: str = ""
+    allow_dev_auth: bool = True
     google_credentials_path: str = "backend/credentials.json"
     google_token_path: str = "backend/token.json"
     folders_config_path: str = "backend/config/folders.yaml"

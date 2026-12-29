@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
+  AuthError,
   assignInboxFile,
   askQuestion,
   clearChatHistory,
@@ -9,6 +10,7 @@ import {
   fetchInbox,
   fetchNotes,
   fetchProjects,
+  type AuthCreds,
   type InboxFile,
   type Project,
   type ProjectNote,
@@ -33,7 +35,18 @@ const DOC_TYPE_CHIPS: { value: string; label: string }[] = [
 ];
 
 const EMAIL_STORAGE_KEY = "docscope_user_email";
+const TOKEN_STORAGE_KEY = "docscope_id_token";
 const DEMO_EMAIL = (import.meta.env.VITE_DEMO_EMAIL || "").trim().toLowerCase();
+const GOOGLE_CLIENT_ID = (import.meta.env.VITE_GOOGLE_CLIENT_ID || "").trim();
+
+interface GoogleAccountsId {
+  initialize: (cfg: {
+    client_id: string;
+    callback: (resp: { credential?: string }) => void;
+  }) => void;
+  renderButton: (el: HTMLElement, options: Record<string, unknown>) => void;
+  disableAutoSelect?: () => void;
+}
 
 const QUICK_QUESTIONS_KHA_VAN_CAN = [
   "Hồ sơ pháp lý chính của dự án gồm những gì?",
@@ -111,11 +124,44 @@ function renderFormattedText(text: string) {
 }
 
 export default function App() {
+  const [idToken, setIdToken] = useState<string>(
+    () => localStorage.getItem(TOKEN_STORAGE_KEY) || ""
+  );
   const [email, setEmail] = useState<string>(
-    () => localStorage.getItem(EMAIL_STORAGE_KEY) || DEMO_EMAIL
+    () => localStorage.getItem(EMAIL_STORAGE_KEY) || (GOOGLE_CLIENT_ID ? "" : DEMO_EMAIL)
   );
   const [emailInput, setEmailInput] = useState(email);
-  const [showEmailEditor, setShowEmailEditor] = useState(!email);
+  const [showEmailEditor, setShowEmailEditor] = useState(
+    GOOGLE_CLIENT_ID ? !localStorage.getItem(TOKEN_STORAGE_KEY) : !email
+  );
+  const googleBtnRef = useRef<HTMLDivElement | null>(null);
+
+  const authCreds = useMemo<AuthCreds>(
+    () => (idToken ? { token: idToken } : { email }),
+    [idToken, email]
+  );
+  const isAuthed = Boolean(idToken || (!GOOGLE_CLIENT_ID && email));
+
+  const handleLogout = () => {
+    localStorage.removeItem(TOKEN_STORAGE_KEY);
+    localStorage.removeItem(EMAIL_STORAGE_KEY);
+    setIdToken("");
+    setEmail("");
+    setMessages([]);
+    setNotes([]);
+    setShowEmailEditor(true);
+    const g = (window as unknown as { google?: { accounts?: { id?: GoogleAccountsId } } }).google;
+    g?.accounts?.id?.disableAutoSelect?.();
+  };
+
+  const handleApiError = (err: unknown, fallback: string) => {
+    if (err instanceof AuthError) {
+      handleLogout();
+      setErrorMsg(err.message);
+      return;
+    }
+    setErrorMsg(err instanceof Error ? err.message : fallback);
+  };
 
   const [screen, setScreen] = useState<Screen>("ask");
   const [projects, setProjects] = useState<Project[]>([]);
@@ -166,9 +212,42 @@ export default function App() {
   }, [query]);
 
   useEffect(() => {
-    if (!email) return;
+    if (!GOOGLE_CLIENT_ID || (!showEmailEditor && isAuthed)) return;
+    const initGis = () => {
+      const g = (window as unknown as { google?: { accounts?: { id?: GoogleAccountsId } } }).google;
+      if (!g?.accounts?.id || !googleBtnRef.current) return false;
+      googleBtnRef.current.innerHTML = "";
+      g.accounts.id.initialize({
+        client_id: GOOGLE_CLIENT_ID,
+        callback: (resp) => {
+          if (!resp.credential) return;
+          localStorage.setItem(TOKEN_STORAGE_KEY, resp.credential);
+          setIdToken(resp.credential);
+          setShowEmailEditor(false);
+          setErrorMsg(null);
+        },
+      });
+      g.accounts.id.renderButton(googleBtnRef.current, {
+        theme: "filled_blue",
+        size: "large",
+        shape: "pill",
+        width: 280,
+        text: "signin_with",
+        locale: "vi",
+      });
+      return true;
+    };
+    if (initGis()) return;
+    const timer = window.setInterval(() => {
+      if (initGis()) window.clearInterval(timer);
+    }, 200);
+    return () => window.clearInterval(timer);
+  }, [showEmailEditor, isAuthed]);
+
+  useEffect(() => {
+    if (!isAuthed) return;
     setErrorMsg(null);
-    fetchProjects(email)
+    fetchProjects(authCreds)
       .then((res) => {
         const list = res.projects || [];
         setProjects(list);
@@ -177,12 +256,12 @@ export default function App() {
           setProjectId(normals[0].code || normals[0].id);
         }
       })
-      .catch((err: Error) => setErrorMsg(err.message));
-  }, [email]);
+      .catch((err) => handleApiError(err, "Không thể tải danh sách dự án."));
+  }, [isAuthed, idToken, email]);
 
   useEffect(() => {
-    if (!email || !projectId) return;
-    fetchChatHistory(email, projectId)
+    if (!isAuthed || !projectId) return;
+    fetchChatHistory(authCreds, projectId)
       .then((res) => {
         const mapped: Message[] = (res.messages || []).map((m) => ({
           id: m.id,
@@ -192,21 +271,24 @@ export default function App() {
         }));
         setMessages(mapped);
       })
-      .catch(() => setMessages([]));
-    fetchNotes(email, projectId)
+      .catch((err) => {
+        if (err instanceof AuthError) handleApiError(err, err.message);
+        else setMessages([]);
+      });
+    fetchNotes(authCreds, projectId)
       .then((res) => setNotes(res.notes || []))
       .catch(() => setNotes([]));
-  }, [email, projectId]);
+  }, [isAuthed, idToken, email, projectId]);
 
   useEffect(() => {
-    if (!email || screen !== "inbox") return;
+    if (!isAuthed || screen !== "inbox") return;
     setLoadingInbox(true);
     setErrorMsg(null);
-    fetchInbox(email)
+    fetchInbox(authCreds)
       .then((res) => setInboxFiles(res.unclassified_files || []))
-      .catch((err: Error) => setErrorMsg(err.message))
+      .catch((err) => handleApiError(err, "Không thể tải danh sách file."))
       .finally(() => setLoadingInbox(false));
-  }, [email, screen]);
+  }, [isAuthed, idToken, email, screen]);
 
   const handleSaveEmail = (e: React.FormEvent) => {
     e.preventDefault();
@@ -251,7 +333,7 @@ export default function App() {
     setQuery("");
     setLoadingAsk(true);
     try {
-      const res = await askQuestion(email, {
+      const res = await askQuestion(authCreds, {
         project_id: projectId,
         query: trimmed,
         doc_types: selectedDocTypes.length > 0 ? selectedDocTypes : undefined,
@@ -269,12 +351,12 @@ export default function App() {
       if (res.saved_note) {
         setNoteToast("Đã ghi nhớ lưu ý mới");
         setTimeout(() => setNoteToast(null), 4000);
-        fetchNotes(email, projectId)
+        fetchNotes(authCreds, projectId)
           .then((n) => setNotes(n.notes || []))
           .catch(() => {});
       }
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : "Không thể gửi câu hỏi.");
+      handleApiError(err, "Không thể gửi câu hỏi.");
     } finally {
       setLoadingAsk(false);
     }
@@ -293,35 +375,35 @@ export default function App() {
   };
 
   const handleClearChat = async () => {
-    if (!email || !projectId) return;
+    if (!isAuthed || !projectId) return;
     try {
-      await clearChatHistory(email, projectId);
+      await clearChatHistory(authCreds, projectId);
       setMessages([]);
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : "Không thể xóa lịch sử chat.");
+      handleApiError(err, "Không thể xóa lịch sử chat.");
     }
   };
 
   const handleAddNote = async (e: React.FormEvent) => {
     e.preventDefault();
     const text = newNoteText.trim();
-    if (!text || !email || !projectId) return;
+    if (!text || !isAuthed || !projectId) return;
     try {
-      const res = await createNote(email, { project_id: projectId, content: text });
+      const res = await createNote(authCreds, { project_id: projectId, content: text });
       if (res.note) setNotes((prev) => [...prev, res.note!]);
       setNewNoteText("");
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : "Không thể thêm ghi nhớ.");
+      handleApiError(err, "Không thể thêm ghi nhớ.");
     }
   };
 
   const handleDeleteNote = async (noteId: string) => {
-    if (!email) return;
+    if (!isAuthed) return;
     try {
-      await deleteNote(email, noteId);
+      await deleteNote(authCreds, noteId);
       setNotes((prev) => prev.filter((n) => n.id !== noteId));
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : "Không thể xóa ghi nhớ.");
+      handleApiError(err, "Không thể xóa ghi nhớ.");
     }
   };
 
@@ -330,46 +412,61 @@ export default function App() {
     if (!target) return;
     setErrorMsg(null);
     try {
-      await assignInboxFile(email, docId, target);
+      await assignInboxFile(authCreds, docId, target);
       setInboxFiles((prev) => prev.filter((f) => f.id !== docId));
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : "Không thể gán file.");
+      handleApiError(err, "Không thể gán file.");
     }
   };
 
-  if (showEmailEditor || !email) {
+  if (showEmailEditor || !isAuthed) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[#F8FAFC] px-4">
-        <form
-          onSubmit={handleSaveEmail}
-          className="w-full max-w-md rounded-3xl border border-[#E2E8F0] bg-white p-7 shadow-sm"
-        >
+        <div className="w-full max-w-md rounded-3xl border border-[#E2E8F0] bg-white p-7 shadow-sm">
           <div className="flex items-center gap-3">
             <LogoMark size="sm" />
             <h1 className="text-2xl font-bold tracking-tight text-[#0F2744]">DocScope</h1>
           </div>
           <p className="mt-3 text-base leading-relaxed text-[#475569]">
-            Nhập email được cấp quyền để tra cứu hồ sơ công trình.
+            Đăng nhập bằng tài khoản Google được cấp quyền để tra cứu hồ sơ công trình.
           </p>
-          <input
-            type="email"
-            required
-            autoFocus
-            value={emailInput}
-            onChange={(e) => setEmailInput(e.target.value)}
-            placeholder="ten@gmail.com"
-            className="mt-5 w-full rounded-2xl border border-[#CBD5E1] bg-white px-4 py-3.5 text-base text-[#0F172A] outline-none focus:border-[#0F2744] focus:ring-2 focus:ring-[#0F2744]/15"
-          />
-          <button
-            type="submit"
-            className="mt-4 min-h-[48px] w-full rounded-2xl bg-[#0F2744] px-4 py-3 text-base font-semibold text-white active:bg-[#1E3A5F]"
-          >
-            Vào ứng dụng
-          </button>
-          <p className="mt-3 text-xs text-[#64748B]">
-            Đăng nhập tạm cho bản dev (sẽ nâng cấp Google Sign-In trước khi public).
-          </p>
-        </form>
+
+          {errorMsg && (
+            <div className="mt-4 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+              {errorMsg}
+            </div>
+          )}
+
+          {GOOGLE_CLIENT_ID ? (
+            <div className="mt-6 flex flex-col items-center gap-3">
+              <div ref={googleBtnRef} className="min-h-[44px]" />
+              <p className="text-center text-xs text-[#64748B]">
+                Chỉ cho phép email nằm trong danh sách được cấp quyền.
+              </p>
+            </div>
+          ) : (
+            <form onSubmit={handleSaveEmail}>
+              <input
+                type="email"
+                required
+                autoFocus
+                value={emailInput}
+                onChange={(e) => setEmailInput(e.target.value)}
+                placeholder="ten@gmail.com"
+                className="mt-5 w-full rounded-2xl border border-[#CBD5E1] bg-white px-4 py-3.5 text-base text-[#0F172A] outline-none focus:border-[#0F2744] focus:ring-2 focus:ring-[#0F2744]/15"
+              />
+              <button
+                type="submit"
+                className="mt-4 min-h-[48px] w-full rounded-2xl bg-[#0F2744] px-4 py-3 text-base font-semibold text-white active:bg-[#1E3A5F]"
+              >
+                Vào ứng dụng
+              </button>
+              <p className="mt-3 text-xs text-[#64748B]">
+                Chế độ dev local (chưa cấu hình VITE_GOOGLE_CLIENT_ID).
+              </p>
+            </form>
+          )}
+        </div>
       </div>
     );
   }
@@ -403,14 +500,11 @@ export default function App() {
             </button>
             <button
               type="button"
-              onClick={() => {
-                setEmailInput(email);
-                setShowEmailEditor(true);
-              }}
+              onClick={handleLogout}
               className="inline-flex min-h-[36px] items-center rounded-full border border-[#E2E8F0] bg-white px-2.5 py-1.5 text-xs font-medium text-[#475569] active:bg-[#EEF2F7]"
-              title="Đổi email"
+              title="Đăng xuất"
             >
-              Đổi email
+              Đăng xuất
             </button>
           </div>
         </div>
